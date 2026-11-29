@@ -151,7 +151,7 @@ async def generate_story(req: StoryRequest) -> dict:
                     model = os.getenv('GEMINI_MODEL','gemini-2.5-flash-lite')
                     r = await client.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
                         headers={'x-goog-api-key':os.environ['GEMINI_API_KEY']},
-                        json={'contents':[{'parts':[{'text':prompt}]}], 'generationConfig':{'responseMimeType':'application/json','maxOutputTokens':3800}})
+                        json={'contents':[{'parts':[{'text':prompt}]}], 'generationConfig':{'responseMimeType':'application/json','thinkingConfig':{'thinkingLevel':'MINIMAL'},'maxOutputTokens':8192}})
                     r.raise_for_status()
                     raw = r.json()['candidates'][0]['content']['parts'][0]['text']
                 item=clean_json(raw)
