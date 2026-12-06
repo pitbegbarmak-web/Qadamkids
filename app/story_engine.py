@@ -33,6 +33,7 @@ def get_provider() -> str:
 
 def make_prompt(req: StoryRequest, record: dict) -> str:
     language = 'КАЗАХСКОМ' if req.language == 'kk' else 'РУССКОМ'
+    word_range = (150, 200) if req.age <= 5 else ((200, 280) if req.age <= 7 else (250, 350))
     guide = record['guidance_kk'] if req.language == 'kk' else record['guidance_ru']
     topic = record['label_kk'] if req.language == 'kk' else record['label_ru']
     obligatory = {
@@ -43,7 +44,7 @@ def make_prompt(req: StoryRequest, record: dict) -> str:
         'sharing': 'герои учатся договариваться об очереди и разрешении играть с чужими игрушками',
         'courage': 'герой испытывает страх перед новым опытом и делает маленькие безопасные шаги с поддержкой взрослого',
     }[req.topic]
-    return f'''Ты пишешь короткие, добрые, интересные персонализированные истории для детей возраста {req.age} лет.
+    return f'''Ты пишешь добрые, интересные персонализированные истории для детей возраста {req.age} лет.\nОбъём только основного текста (без заголовка и вопросов) — {word_range[0]}–{word_range[1]} слов. Не повторяй одно и то же ради объёма. Каждому абзацу дай новое развитие действия.
 Напиши историю СТРОГО НА {language} ЯЗЫКЕ, не смешивая языки.
 ГЛАВНАЯ И ОБЯЗАТЕЛЬНАЯ ТЕМА: {topic}.
 ОБЯЗАТЕЛЬНЫЙ СЮЖЕТНЫЙ КАРКАС: {obligatory}.
@@ -136,6 +137,7 @@ async def generate_story(req: StoryRequest) -> dict:
     if provider == 'demo':
         return demo_story(req)
     prompt = make_prompt(req,topic)
+    min_words = 150 if req.age <= 5 else (200 if req.age <= 7 else 250)
     try:
         async with httpx.AsyncClient(timeout=60) as client:
             for attempt in range(2):
@@ -155,10 +157,15 @@ async def generate_story(req: StoryRequest) -> dict:
                     r.raise_for_status()
                     raw = r.json()['candidates'][0]['content']['parts'][0]['text']
                 item=clean_json(raw)
-                if is_topic_aligned(item,req.topic,req.language):
+                aligned = is_topic_aligned(item,req.topic,req.language)
+                word_count = len(' '.join(item['paragraphs']).split())
+                if aligned and word_count >= min_words:
                     return {**item, 'mode':'ai','topic':req.topic,'provider':provider,'model':model}
-                prompt += '\nКРИТИЧЕСКОЕ ИСПРАВЛЕНИЕ: предыдущая история не соответствовала выбранной теме. Пиши исключительно по главной теме, без постороннего сюжета.'
-            raise HTTPException(502,'ИИ дважды создал историю не по выбранной теме. Попробуйте ещё раз.')
+                if not aligned:
+                    prompt += '\nИСПРАВЛЕНИЕ: предыдущая история не соответствовала выбранной теме. Держись строго выбранной темы.'
+                if word_count < min_words:
+                    prompt += f'\nИСПРАВЛЕНИЕ: предыдущая сказка содержала только {word_count} слов. Напиши новую законченную историю НЕ КОРОЧЕ {min_words} слов основного текста (заголовок и вопросы не считать), без повторов.'
+            raise HTTPException(502,'ИИ не смог создать достаточно длинную историю по выбранной теме. Попробуйте ещё раз.')
     except httpx.HTTPStatusError as e:
         raise HTTPException(502, f'AI API вернул ошибку {e.response.status_code}. Проверьте ключ и доступ к модели.')
     except (httpx.TimeoutException,httpx.RequestError):

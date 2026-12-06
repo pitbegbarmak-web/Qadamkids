@@ -24,3 +24,11 @@
 .next-tales h2{font-size:clamp(19px,2.6vw,27px);margin:4px 0 9px;font-family:Georgia,'Times New Roman',serif}
 .next-tales p{font-size:clamp(15px,2vw,19px);font-weight:700;line-height:1.55;margin:0}
 .next-tales small{display:block;margin-top:8px;font-size:12px;opacity:.7}
+
+/* KT4: generator help; original Qadamkids palette preserved */
+.generator-guide{background:#eff6ec;border:1px solid #c7dfd1;color:#355b4d;border-radius:18px;padding:14px 18px;margin-bottom:18px;display:grid;gap:7px;font-size:.93rem;line-height:1.55}
+.generator-guide strong{font-weight:750}
+.generator-guide .guide-kk{display:none}
+html[lang="kk"] .generator-guide .guide-ru{display:none}
+html[lang="kk"] .generator-guide .guide-kk{display:block}
+@media print{.generator-guide{display:none}}
